@@ -1,0 +1,17 @@
+# config.yaml ONLY for GPT-OSS 120B
+chat_template: |
+  {% for message in messages %}
+  {%- if message['role'] == 'user' -%}
+  Human: {{ message['content'] }}
+  {%- elif message['role'] == 'assistant' -%}
+  Assistant: {% if '__list_start__' in message['content'] %}<thinking>Organizing structured response...</thinking>
+  {% endif %}{{ message['content'] | regex_replace('__list_start__', '') }}
+  {%- endif -%}
+  {% endfor %}
+  {% if add_generation_prompt %}Assistant: {% endif %}
+
+# Special tokens for thinking mode
+special_tokens:
+  thinking_start: "<thinking>"
+  thinking_end: "</thinking>"
+  list_detection_marker: "__list_start__"
