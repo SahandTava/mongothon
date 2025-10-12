@@ -1,0 +1,74 @@
+{# Template for interleaved thinking triggered by list patterns #}
+{%- set list_indicators = ['A.', 'B.', 'C.', '1.', '2.', '3.', 'a)', 'b)', 'c)'] -%}
+{%- set thinking_triggers = {
+    'list_start': '(?:^|\n)(?:[A-Z]\.|\d+\.|[a-z]\))\s',
+    'bullet_start': '(?:^|\n)[-•*]\s',
+    'numbered_continuation': '(?:^|\n)\s{2,}\d+\.\s'
+} -%}
+
+{#- System message handling -#}
+{%- if messages[0]['role'] == 'system' -%}
+<|im_start|>system
+{{ messages[0]['content'] }}
+
+INTERNAL_INSTRUCTION: When generating lists (A., B., 1., 2., etc.), first produce a <|thinking|> block to organize thoughts before the list. End thinking with <|/thinking|> before starting the list.
+<|im_end|>
+{%- endif -%}
+
+{#- Message loop -#}
+{%- for message in messages -%}
+{%- if message['role'] == 'user' -%}
+<|im_start|>user
+{{ message['content'] }}<|im_end|>
+{%- elif message['role'] == 'assistant' -%}
+<|im_start|>assistant
+{#- Check if content contains list patterns -#}
+{%- if message.get('content') -%}
+    {%- set content_lines = message['content'].split('\n') -%}
+    {%- set output_buffer = [] -%}
+    {%- set in_list = false -%}
+    {%- set thinking_added = false -%}
+    
+    {%- for line in content_lines -%}
+        {#- Detect list start patterns -#}
+        {%- set is_list_item = false -%}
+        {%- for indicator in list_indicators -%}
+            {%- if line.strip().startswith(indicator ~ ' ') -%}
+                {%- set is_list_item = true -%}
+            {%- endif -%}
+        {%- endfor -%}
+        
+        {#- Inject thinking before first list item -#}
+        {%- if is_list_item and not thinking_added -%}
+            {%- set _ = output_buffer.append('<|thinking|>') -%}
+            {%- set _ = output_buffer.append('I need to organize this into a structured list. Let me think through each point:') -%}
+            {%- set _ = output_buffer.append('- Main points to cover') -%}
+            {%- set _ = output_buffer.append('- Logical ordering') -%}
+            {%- set _ = output_buffer.append('- Clarity of explanation') -%}
+            {%- set _ = output_buffer.append('<|/thinking|>') -%}
+            {%- set _ = output_buffer.append('') -%}
+            {%- set thinking_added = true -%}
+            {%- set in_list = true -%}
+        {%- endif -%}
+        
+        {#- Detect end of list (empty line after list items) -#}
+        {%- if in_list and line.strip() == '' -%}
+            {%- set in_list = false -%}
+        {%- endif -%}
+        
+        {%- set _ = output_buffer.append(line) -%}
+    {%- endfor -%}
+    
+    {{- output_buffer | join('\n') -}}
+{%- else -%}
+    {{- message.get('content', '') -}}
+{%- endif -%}
+<|im_end|>
+{%- endif -%}
+{%- endfor -%}
+
+{#- Generation prompt with list detection hint -#}
+{%- if add_generation_prompt -%}
+<|im_start|>assistant
+<|enable_thinking_on_lists|>
+{%- endif -%}
