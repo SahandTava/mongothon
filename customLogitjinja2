@@ -1,0 +1,14 @@
+{#- Simplified template with thinking markers -#}
+{{ bos_token }}
+{%- for message in messages -%}
+    {%- if message['role'] == 'user' -%}
+USER: {{ message['content'] }}
+
+    {%- elif message['role'] == 'assistant' -%}
+ASSISTANT:{%- if message.get('thinking') %} <THINK>{{ message['thinking'] }}</THINK>{% endif %} {{ message['content'] }}
+
+    {%- endif -%}
+{%- endfor -%}
+{%- if add_generation_prompt -%}
+ASSISTANT: <LIST_DETECTION_ENABLED>
+{%- endif -%}
